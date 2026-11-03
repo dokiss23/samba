@@ -155,14 +155,21 @@ function ensureTotw2Cards(){
 ensureTotw2Cards();
 function ensureTotw3Cards(){
  const played=new Set(['Álvaro','Alberto','Brais','Edu','Jordi','Simón','Marcel','Javi','Xavi']);
+ // Variaciones pseudoaleatorias pero estables: cada atributo recibe una mejora distinta.
+ // Los atributos prioritarios reciben un rango superior, sin aplicar un +1 uniforme.
+ function variation(name,key,low,high){
+  let h=2166136261;const s=name+'|TOTW3|'+key;
+  for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}
+  return low+(h>>>0)%(high-low+1);
+ }
  const priorities={
-  'Álvaro':{main:{pace:2,defence:2},attrs:{'Aceleración':3,'Velocidad':3,'Intercepciones':3,'Percepción Defensiva':3,'Entrada de Pie':3,'Entrada Deslizante':2,'Precisión de Cabeza':2}},
-  'Alberto':{main:{pass:2,defence:2},attrs:{'Visión':3,'Centros':3,'Pase Corto':3,'Pase Largo':3,'Efecto':2,'Intercepciones':3,'Percepción Defensiva':3,'Entrada de Pie':3,'Entrada Deslizante':2}},
-  'Brais':{main:{shoot:2,defence:2},attrs:{'Posicionamiento en Ataque':3,'Finalización':3,'Potencia de Tiro':3,'Tiros Lejanos':3,'Voleas':2,'Intercepciones':3,'Percepción Defensiva':3,'Entrada de Pie':3,'Entrada Deslizante':2}},
-  'Xavi':{main:{pass:2},attrs:{'Visión':3,'Centros':3,'Precisión de Falta':3,'Pase Corto':3,'Pase Largo':3,'Efecto':3}},
-  'Javi':{main:{pass:2},attrs:{'Visión':3,'Centros':3,'Precisión de Falta':3,'Pase Corto':3,'Pase Largo':3,'Efecto':3}},
-  'Marcel':{main:{shoot:2},attrs:{'Posicionamiento en Ataque':2,'Finalización':2,'Potencia de Tiro':2,'Tiros Lejanos':2,'Voleas':2}},
-  'Edu':{main:{defence:1},attrs:{}},'Jordi':{main:{},attrs:{}},'Simón':{main:{},attrs:{}}
+  'Álvaro':{main:{pace:[3,4]},attrs:{'Aceleración':[4,5],'Velocidad':[4,5],'Intercepciones':[3,5],'Percepción Defensiva':[3,5],'Entrada de Pie':[3,5],'Entrada Deslizante':[2,4]}},
+  'Alberto':{main:{pass:[3,4],defence:[2,3]},attrs:{'Visión':[3,5],'Centros':[3,5],'Pase Corto':[4,5],'Pase Largo':[4,5],'Efecto':[2,4],'Intercepciones':[3,5],'Percepción Defensiva':[3,5],'Entrada de Pie':[3,5],'Entrada Deslizante':[2,4]}},
+  'Brais':{main:{shoot:[3,4],defence:[2,3]},attrs:{'Posicionamiento en Ataque':[3,5],'Finalización':[4,5],'Potencia de Tiro':[4,5],'Tiros Lejanos':[3,5],'Voleas':[2,4],'Intercepciones':[3,5],'Percepción Defensiva':[3,5],'Entrada de Pie':[3,5],'Entrada Deslizante':[2,4]}},
+  'Xavi':{main:{pass:[3,4]},attrs:{'Visión':[4,5],'Centros':[3,5],'Precisión de Falta':[2,4],'Pase Corto':[4,5],'Pase Largo':[4,5],'Efecto':[3,5]}},
+  'Javi':{main:{pass:[3,4]},attrs:{'Visión':[3,5],'Centros':[3,5],'Precisión de Falta':[2,4],'Pase Corto':[4,5],'Pase Largo':[4,5],'Efecto':[3,5]}},
+  'Marcel':{main:{shoot:[2,3]},attrs:{'Posicionamiento en Ataque':[2,4],'Finalización':[3,4],'Potencia de Tiro':[3,4],'Tiros Lejanos':[2,4],'Voleas':[2,3]}},
+  'Edu':{main:{},attrs:{}},'Jordi':{main:{},attrs:{}},'Simón':{main:{},attrs:{}}
  };
  for(const p of players){
   if(!played.has(p.name))continue;
@@ -173,12 +180,18 @@ function ensureTotw3Cards(){
   const attrs={};
   for(const [key,value] of Object.entries(sourceAttrs)){
    if(typeof value!=='number'){attrs[key]=value;continue;}
-   attrs[key]=bounded(value+(priority.attrs[key]??1));
+   const range=priority.attrs[key];
+   const boost=range?variation(p.name,key,range[0],range[1]):variation(p.name,key,0,3);
+   attrs[key]=bounded(value+boost);
   }
   const stats={...(source.stats||{})};
-  for(const key of Object.keys(stats))if(typeof stats[key]==='number')stats[key]=bounded(stats[key]+(priority.main[key]??1));
+  for(const key of Object.keys(stats))if(typeof stats[key]==='number'){
+   const range=priority.main[key];
+   const boost=range?variation(p.name,'main-'+key,range[0],range[1]):variation(p.name,'main-'+key,0,2);
+   stats[key]=bounded(stats[key]+boost);
+  }
   const rating=typeof source.rating==='number'?bounded(source.rating+1):null;
-  const fresh={name:'TOTW3',rating,delta:rating!==null&&typeof source.rating==='number'?rating-source.rating:1,special:'TOTW3',stats,attributes:attrs,description:'Carta especial creada a raíz de la jornada 3 contra Banderilleros FC (victoria 8-2).'};
+  const fresh={name:'TOTW3',rating,delta:rating!==null&&typeof source.rating==='number'?rating-source.rating:1,special:'TOTW3',stats,attributes:attrs,description:'Carta especial creada a raíz de la jornada 3 contra Banderilleros FC (victoria 8-2). Mejoras variables respecto a la versión de partida, con énfasis en los atributos destacados de cada jugador.'};
   const existing=p.versions.find(v=>v.name==='TOTW3');
   if(existing)Object.assign(existing,fresh);else p.versions.push(fresh);
  }
